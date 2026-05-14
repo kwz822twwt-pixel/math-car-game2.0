@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>小车数学闯关最终版</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+body { margin:0; font-family:"微软雅黑"; background:#a8d5ff; overflow-x:hidden;}
+#game-container { max-width:480px; margin:auto; text-align:center; padding-top:20px; position:relative;}
+h1 { color:#333; margin-bottom:10px;}
+#road { width:100%; height:200px; margin-bottom:10px; position:relative; background-size:cover; transition: background-image 0.5s ease;}
+#car { width:80px; position:absolute; bottom:10px; left:0; transition:left 0.5s ease, transform 0.3s ease;}
+.btn { width:80%; margin:8px auto; padding:16px; font-size:20px; background:#fff; border:2px solid #444; border-radius:10px; cursor:pointer; user-select:none;}
+.btn:hover { background:#eef;}
+#progress { font-size:18px; margin-bottom:8px;}
+#score { font-size:18px; margin-bottom:10px;}
+#reset { margin-bottom:10px; padding:12px 16px; font-size:18px; cursor:pointer;}
+#fireworks { position:absolute; top:50px; left:50%; transform:translateX(-50%); pointer-events:none; z-index:100;}
+@keyframes fireworksAnim { 0%{opacity:1; transform:scale(0);} 50%{opacity:1; transform:scale(1.2);} 100%{opacity:0; transform:scale(0);} }
+.firework { width:30px; height:30px; background:gold; border-radius:50%; animation:fireworksAnim 0.8s ease-out forwards;}
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <h1>小车数学闯关</h1>
+  <div id="road">
+    <img id="car" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABfklEQVR4nO3YwU3DMBCE4ZehAAnqAt+5qG2lWiyZG0X+0hB4WkR9Hkr+fM0ZmyyB27r3+5bV1Yj6cGho4J8RQz9z9CMGyAbmCjcGIoAb0C14GM4An4CM4Cz4CM4CH4CL4GbwClwO/4JxgAu4DH4B7yGjQAmhT/b2wBPC5V4BhwE7YI/cFzYBwIDpghxgAu4CH4CPgYvACXDv+3ptU4A3wQH3Bq8A14Cv8F7gAXwX+CA8Aj8CXwz+Ej4IHwX+CbwAlwO/gt8ALcDf4FvgA/ArfB18Az4CH4FvAAfAn+Ar8AH4C34KfwBfgJfAj8AH4C34G7C38Ac4CN4BbwAN4AHwJfgN/Af+wvSBkGjZxGzM5rgAAAABJRU5ErkJggg==" />
+    <div id="fireworks"></div>
+  </div>
+
+  <div id="progress">关卡 1 · 题目 1/5</div>
+  <div id="score">分数: 0</div>
+  <button id="reset">重新开始</button>
+  <div id="question">——</div>
+  <div id="answers"></div>
+
+  <audio id="bgm" loop>
+    <source src="data:audio/mpeg;base64,//uQxAAAA..." type="audio/mpeg">
+  </audio>
+  <audio id="correct-sfx" src="data:audio/mpeg;base64,//uQxAAAA..."></audio>
+  <audio id="wrong-sfx" src="data:audio/mpeg;base64,//uQxAAAA..."></audio>
+</div>
+
+<script>
+let score = parseInt(localStorage.getItem("carMath_score") || "0");
+let levelIndex = parseInt(localStorage.getItem("carMath_levelIndex") || "0");
+let qIndex = 0;
+let currentAnswer;
+
+const levels = [
+  { type:'plus', min:10, max:30, bg:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...' },
+  { type:'minus', min:10, max:30, bg:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...' },
+  { type:'plus', min:10, max:50, bg:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...' },
+  { type:'minus', min:10, max:50, bg:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...' },
+  { type:'mixed', min:10, max:100, bg:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...' }
+];
+
+function randomInt(min,max){return Math.floor(Math.random()*(max-min+1)+min);}
+function generateQuestion(){ 
+  const lvl=levels[levelIndex]; let a,b;
+  if(lvl.type==='plus'){a=randomInt(lvl.min,lvl.max-1);b=randomInt(1,lvl.max-a);currentAnswer=a+b;return `${a} + ${b} = ?`;}
+  if(lvl.type==='minus'){a=randomInt(lvl.min,lvl.max);b=randomInt(1,a-lvl.min+1);currentAnswer=a-b;return `${a} - ${b} = ?`;}
+  if(Math.random()<0.5){a=randomInt(lvl.min,lvl.max-1);b=randomInt(1,lvl.max-a);currentAnswer=a+b;return `${a} + ${b} = ?`;}
+  else{a=randomInt(lvl.min,lvl.max);b=randomInt(1,a-lvl.min+1);currentAnswer=a-b;return `${a} - ${b} = ?`;}
+}
+
+function renderQuestion(){
+  const road=document.getElementById('road');
+  road.style.backgroundImage=`url(${levels[levelIndex].bg})`;
+  document.getElementById('progress').innerText=`关卡 ${levelIndex+1} · 题目 ${qIndex+1}/5`;
+  document.getElementById('score').innerText=`分数: ${score}`;
+  document.getElementById('question').innerText=generateQuestion();
+  let answers=[currentAnswer];
+  while(answers.length<4){ let opt=currentAnswer+randomInt(-10,10); if(opt>=0&&!answers.includes(opt)) answers.push(opt);}
+  answers.sort(()=>Math.random()-0.5);
+  const container=document.getElementById('answers');
+  container.innerHTML='';
+  answers.forEach(x=>{ let btn=document.createElement('div'); btn.className='btn'; btn.innerText=x; btn.onclick=()=>checkAnswer(x); container.appendChild(btn); });
+}
+
+function checkAnswer(x){
+  const sfxCorrect=document.getElementById('correct-sfx');
+  const sfxWrong=document.getElementById('wrong-sfx');
+  if(x===currentAnswer){
+    sfxCorrect.play();
+    score+=10;
+    localStorage.setItem("carMath_score", score);
+    showFireworks();
+    moveCar();
+    qIndex++;
+    if(qIndex>=5){ levelIndex++; qIndex=0; localStorage.setItem("carMath_levelIndex", levelIndex);}
+    if(levelIndex>=levels.length){ setTimeout(()=>{ alert(`恭喜你，全部过关！总分: ${score}`); localStorage.clear(); location.reload();},500); return;}
+    setTimeout(renderQuestion,400);
+  }else{sfxWrong.play(); alert('再想想哦 😉');}
+}
+
+function moveCar(){
+  const car=document.getElementById('car');
+  let pos=parseInt(car.style.left||'0');
+  car.style.transform='scale(1.2)'; setTimeout(()=>{ car.style.transform='scale(1)'; },200);
+  car.style.left=(pos+70)+'px';
+}
+
+function showFireworks(){
+  const container=document.getElementById('fireworks');
+  const fire=document.createElement('div'); fire.className='firework';
+  container.appendChild(fire); setTimeout(()=>{container.removeChild(fire);},800);
+}
+
+document.getElementById("reset").onclick = function(){
+  score=0; levelIndex=0; qIndex=0; localStorage.clear(); renderQuestion();
+}
+
+document.getElementById('bgm').play();
+renderQuestion();
+</script>
+
+</body>
+</html>
